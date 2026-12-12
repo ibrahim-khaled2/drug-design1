@@ -671,3 +671,7 @@
 /* Compound 2D structure thumbnails (RDKit SVG, CPK atom colours) and IUPAC names. */
 .dd-structure { display: block; width: 120px; height: 90px; background: #fff; border-radius: 8px; border: 1px solid var(--dd-line); }
 .dd-iupac { max-width: 340px; font-size: 11.5px; font-weight: 500; color: var(--dd-faint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dd-structure-btn { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 8px; }
+.dd-structure-btn:focus-visible { outline: 2px solid var(--dd-brand); outline-offset: 2px; }
+.dd-structure-large { display: block; width: 100%; height: auto; max-height: min(56vh, 460px); object-fit: contain; background: #fff; border: 1px solid var(--dd-line); border-radius: 12px; }
+.dd-smiles { word-break: break-all; font-size: 12px; }

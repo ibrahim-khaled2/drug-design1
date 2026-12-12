@@ -1,6 +1,6 @@
 /* Compound properties and activity counts from ChEMBL. */
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Missing, orMissing, Stats, StatArt } from "../components/ui.jsx";
 import { IconSearch } from "../components/Icons.jsx";
 import { compoundStructureUrl, fetchCompounds, fetchStats } from "../api.js";
@@ -10,14 +10,14 @@ const formatCount = (value) => value !== null && value !== undefined && value !=
 const formatNumber = (value, digits = 1) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : "-";
 const PAGE_SIZE = 10;
 
-function StructureCell({ item }) {
+function StructureCell({ item, onOpen }) {
   const [failed, setFailed] = useState(false);
   if (!item.smiles || failed) return <Missing />;
   const label = `2D structure of ${item.name || item.chembl_id}`;
   return (
-    <a href={compoundStructureUrl(item.chembl_id, 500, 400)} target="_blank" rel="noreferrer" title="Open larger structure">
+    <button type="button" className="dd-structure-btn" onClick={() => onOpen(item)} title="Enlarge structure" aria-label={`Enlarge ${label}`}>
       <img className="dd-structure" src={compoundStructureUrl(item.chembl_id)} alt={label} width="120" height="90" loading="lazy" onError={() => setFailed(true)} />
-    </a>
+    </button>
   );
 }
 
@@ -31,6 +31,13 @@ function Compounds() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statsError, setStatsError] = useState("");
+  const [selectedCompound, setSelectedCompound] = useState(null);
+  const detailDialog = useRef(null);
+  useEffect(() => {
+    const dialog = detailDialog.current;
+    if (selectedCompound && dialog && !dialog.open) dialog.showModal();
+  }, [selectedCompound]);
+  const closeDetails = () => detailDialog.current?.close();
   useEffect(() => {
     let active = true;
     fetchStats().then((nextStats) => { if (active) setStats(nextStats); })
@@ -103,7 +110,7 @@ function Compounds() {
           <tbody>
             {loading ? <tr><td colSpan="7">Loading...</td></tr> : error ? <tr><td colSpan="7">{error}</td></tr> : compounds.length ? compounds.map((item) => (
               <tr key={item.chembl_id}>
-                <td><StructureCell item={item} /></td>
+                <td><StructureCell item={item} onOpen={setSelectedCompound} /></td>
                 <td><span className="dd-cell-name"><span className="is-strong">{item.name || item.chembl_id}</span>{item.iupac_name && <span className="dd-iupac" title={item.iupac_name}>{item.iupac_name}</span>}{item.name && <em>{item.chembl_id}</em>}</span></td>
                 <td className="is-num">{orMissing(formatNumber(item.molecular_weight))}</td>
                 <td className="is-num">{orMissing(formatNumber(item.alogp))}</td>
@@ -124,6 +131,36 @@ function Compounds() {
           </span>
         </div>
       </section>
+
+      <dialog
+        ref={detailDialog}
+        className="dd-target-dialog"
+        aria-labelledby="dd-compound-dialog-title"
+        onClose={() => setSelectedCompound(null)}
+      >
+        {selectedCompound && (
+          <>
+            <div className="dd-target-dialog-head">
+              <div>
+                <h2 id="dd-compound-dialog-title">{selectedCompound.name || selectedCompound.chembl_id}</h2>
+                <p>{selectedCompound.iupac_name || "2D chemical structure"}</p>
+              </div>
+              <button type="button" className="dd-target-dialog-close" onClick={closeDetails} aria-label="Close compound details">×</button>
+            </div>
+            <div className="dd-target-detail">
+              <img className="dd-structure-large" src={compoundStructureUrl(selectedCompound.chembl_id, 600, 450)} alt={`2D structure of ${selectedCompound.name || selectedCompound.chembl_id}`} />
+              <dl className="dd-target-facts">
+                <div><dt>ChEMBL</dt><dd>{selectedCompound.chembl_id || "-"}</dd></div>
+                <div><dt>Molecular weight</dt><dd>{formatNumber(selectedCompound.molecular_weight)}</dd></div>
+                <div><dt>cLogP</dt><dd>{formatNumber(selectedCompound.alogp)}</dd></div>
+                <div><dt>Max phase</dt><dd>{selectedCompound.max_phase ?? "-"}</dd></div>
+                <div><dt>Activity records</dt><dd>{formatCount(selectedCompound.activity_count)}</dd></div>
+                <div><dt>SMILES</dt><dd className="dd-smiles">{selectedCompound.smiles || "-"}</dd></div>
+              </dl>
+            </div>
+          </>
+        )}
+      </dialog>
     </>
   );
 }
