@@ -22,6 +22,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 
 from app.config import settings
+from app.db import ensure_compound_columns
 from app.core.security import DUMMY_PASSWORD_HASH, get_password_hash, verify_password
 from app.services.evidence_confidence import (
     CONFIDENCE_CONFIG,
@@ -104,6 +105,7 @@ async def lifespan(_app: FastAPI):
     connection = db()
     try:
         connection.executescript((ROOT / "schema.sql").read_text(encoding="utf-8"))
+        ensure_compound_columns(connection)
     finally:
         connection.close()
     yield
@@ -582,8 +584,8 @@ def compounds(q: str | None = None, limit: int = Query(25, ge=1, le=100), offset
     where = ""
     if q:
         like = f"%{q.strip()}%"
-        where = "WHERE chembl_id LIKE ? OR name LIKE ? OR smiles LIKE ?"
-        arguments = [like, like, like]
+        where = "WHERE chembl_id LIKE ? OR name LIKE ? OR smiles LIKE ? OR iupac_name LIKE ?"
+        arguments = [like, like, like, like]
     with db() as connection:
         total = connection.execute(f"SELECT COUNT(*) FROM compounds {where}", arguments).fetchone()[0]
         rows = connection.execute(
@@ -607,6 +609,40 @@ def compounds(q: str | None = None, limit: int = Query(25, ge=1, le=100), offset
             for row in rows
         ],
     }
+
+
+from functools import lru_cache
+
+
+@lru_cache(maxsize=2048)
+def _structure_svg(smiles: str, width: int, height: int) -> str | None:
+    from rdkit import Chem
+    from rdkit.Chem import rdDepictor
+    from rdkit.Chem.Draw import rdMolDraw2D
+
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return None
+    rdDepictor.Compute2DCoords(mol)
+    drawer = rdMolDraw2D.MolDraw2DSVG(width, height)
+    drawer.drawOptions().clearBackground = False
+    drawer.DrawMolecule(mol)
+    drawer.FinishDrawing()
+    return drawer.GetDrawingText()
+
+
+@app.get("/api/compounds/{chembl_id}/structure.svg")
+def compound_structure(chembl_id: str, w: int = Query(160, ge=60, le=600), h: int = Query(120, ge=60, le=600)):
+    with db() as connection:
+        row = connection.execute(
+            "SELECT smiles FROM compounds WHERE chembl_id = ?", (chembl_id.upper(),)
+        ).fetchone()
+    if not row or not row["smiles"]:
+        raise HTTPException(404, "Compound structure not found")
+    svg = _structure_svg(row["smiles"], w, h)
+    if svg is None:
+        raise HTTPException(404, "Compound structure not found")
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/compounds/{chembl_id}")

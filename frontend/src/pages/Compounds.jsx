@@ -3,12 +3,23 @@
 import React, { useEffect, useState } from "react";
 import { Missing, orMissing, Stats, StatArt } from "../components/ui.jsx";
 import { IconSearch } from "../components/Icons.jsx";
-import { fetchCompounds, fetchStats } from "../api.js";
+import { compoundStructureUrl, fetchCompounds, fetchStats } from "../api.js";
 import { downloadCsv } from "../lib/utils.js";
 
 const formatCount = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value).toLocaleString("en-US") : "-";
 const formatNumber = (value, digits = 1) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value).toFixed(digits) : "-";
 const PAGE_SIZE = 10;
+
+function StructureCell({ item }) {
+  const [failed, setFailed] = useState(false);
+  if (!item.smiles || failed) return <Missing />;
+  const label = `2D structure of ${item.name || item.chembl_id}`;
+  return (
+    <a href={compoundStructureUrl(item.chembl_id, 500, 400)} target="_blank" rel="noreferrer" title="Open larger structure">
+      <img className="dd-structure" src={compoundStructureUrl(item.chembl_id)} alt={label} width="120" height="90" loading="lazy" onError={() => setFailed(true)} />
+    </a>
+  );
+}
 
 function Compounds() {
   const [stats, setStats] = useState(null);
@@ -43,9 +54,9 @@ function Compounds() {
   const pageNumber = Math.floor(offset / PAGE_SIZE) + 1;
   const pageCount = Math.ceil((total || 0) / PAGE_SIZE);
   const exportCompounds = () => downloadCsv("chembl-compounds.csv", [
-    ["ChEMBL ID", "Name", "SMILES", "Molecular weight", "cLogP", "Max phase", "Lipinski violations", "Activity records"],
+    ["ChEMBL ID", "Name", "IUPAC name", "SMILES", "Molecular weight", "cLogP", "Max phase", "Lipinski violations", "Activity records"],
     ...compounds.map((item) => [
-      item.chembl_id, item.name, item.smiles, item.molecular_weight, item.alogp,
+      item.chembl_id, item.name, item.iupac_name, item.smiles, item.molecular_weight, item.alogp,
       item.max_phase, item.ro5_violations, item.activity_count,
     ]),
   ]);
@@ -85,21 +96,22 @@ function Compounds() {
         <table className="dd-table">
           <thead>
             <tr>
-              <th>Compound</th><th className="is-num">MW</th><th className="is-num">cLogP</th>
+              <th>Structure</th><th>Compound</th><th className="is-num">MW</th><th className="is-num">cLogP</th>
               <th className="is-num">Max phase</th><th className="is-num">RO5 violations</th><th className="is-num">Activity records</th>
             </tr>
           </thead>
           <tbody>
-            {loading ? <tr><td colSpan="6">Loading...</td></tr> : error ? <tr><td colSpan="6">{error}</td></tr> : compounds.length ? compounds.map((item) => (
+            {loading ? <tr><td colSpan="7">Loading...</td></tr> : error ? <tr><td colSpan="7">{error}</td></tr> : compounds.length ? compounds.map((item) => (
               <tr key={item.chembl_id}>
-                <td><span className="dd-cell-name"><span className="is-strong">{item.name || item.chembl_id}</span>{item.name && <em>{item.chembl_id}</em>}</span></td>
+                <td><StructureCell item={item} /></td>
+                <td><span className="dd-cell-name"><span className="is-strong">{item.name || item.chembl_id}</span>{item.iupac_name && <span className="dd-iupac" title={item.iupac_name}>{item.iupac_name}</span>}{item.name && <em>{item.chembl_id}</em>}</span></td>
                 <td className="is-num">{orMissing(formatNumber(item.molecular_weight))}</td>
                 <td className="is-num">{orMissing(formatNumber(item.alogp))}</td>
                 <td className="is-num">{item.max_phase ?? <Missing />}</td>
                 <td className="is-num">{orMissing(formatCount(item.ro5_violations))}</td>
                 <td className="is-num">{orMissing(formatCount(item.activity_count))}</td>
               </tr>
-            )) : <tr><td colSpan="6">No compounds match this search.</td></tr>}
+            )) : <tr><td colSpan="7">No compounds match this search.</td></tr>}
           </tbody>
         </table>
         </div>
