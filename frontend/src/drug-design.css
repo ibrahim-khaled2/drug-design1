@@ -667,3 +667,7 @@
 @media (max-width: 620px) {
   .dd-stats { grid-template-columns: 1fr; }
 }
+
+/* Compound 2D structure thumbnails (RDKit SVG, CPK atom colours) and IUPAC names. */
+.dd-structure { display: block; width: 120px; height: 90px; background: #fff; border-radius: 8px; border: 1px solid var(--dd-line); }
+.dd-iupac { max-width: 340px; font-size: 11.5px; font-weight: 500; color: var(--dd-faint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

@@ -9,7 +9,10 @@ CREATE TABLE IF NOT EXISTS compounds (
   alogp REAL,
   max_phase TEXT,
   ro5_violations INTEGER,
-  chembl_properties_checked INTEGER NOT NULL DEFAULT 0
+  chembl_properties_checked INTEGER NOT NULL DEFAULT 0,
+  iupac_name TEXT,
+  inchikey TEXT,
+  name_source TEXT
 );
 
 CREATE TABLE IF NOT EXISTS proteins (
